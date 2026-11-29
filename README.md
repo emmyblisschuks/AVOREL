@@ -15,7 +15,7 @@ npm run dev
 ## Backend
 - Tables (all prefixed `avorel_`): `avorel_profiles`, `avorel_sessions`, `avorel_steps`. See `supabase/migrations`.
 - Edge Function `avorel-guide` (`supabase/functions/avorel-guide`) builds the plan and answers questions.
-- Required Edge Function secret: `ANTHROPIC_API_KEY` (Supabase Dashboard > Edge Functions > Secrets).
+- Edge Function secret (set one): `GEMINI_API_KEY`, `GROQ_API_KEY` or `ANTHROPIC_API_KEY` (Supabase Dashboard > Edge Functions > Secrets).
 - Auth: email + password only.
 
 ## Deploy

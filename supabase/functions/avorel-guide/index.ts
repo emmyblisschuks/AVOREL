@@ -1,5 +1,5 @@
 // AVORÉL AI backend. Deploy as an Edge Function named "avorel-guide" (JWT verification ON).
-// Required secret: ANTHROPIC_API_KEY  (optional: ANTHROPIC_MODEL)
+// Secret: set ONE of GEMINI_API_KEY, GROQ_API_KEY, ANTHROPIC_API_KEY
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const cors = {
@@ -19,17 +19,41 @@ const STOVE_NOTES: Record<string, string> = {
   other: 'Unknown stove: use general heat words (low, medium, high) and tell the cook how to judge heat by sight and sound.',
 }
 
-async function claude(system: string, user: string, maxTokens = 4000) {
-  const key = Deno.env.get('ANTHROPIC_API_KEY')
-  if (!key) throw new Error('The AI key is not set up yet. Add ANTHROPIC_API_KEY to this Edge Function’s secrets.')
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-4-6', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
-  })
-  if (!r.ok) throw new Error(`AI service error (${r.status}).`)
-  const d = await r.json()
-  return d.content.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('')
+// Picks the provider from whichever key is set: GEMINI_API_KEY, GROQ_API_KEY or ANTHROPIC_API_KEY.
+async function claude(system: string, user: string, maxTokens = 4000, asJson = false) {
+  const gem = Deno.env.get('GEMINI_API_KEY'), groq = Deno.env.get('GROQ_API_KEY'), ant = Deno.env.get('ANTHROPIC_API_KEY')
+  if (gem) {
+    const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash'
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'x-goog-api-key': gem, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { maxOutputTokens: Math.max(maxTokens, 2000), temperature: 0.6, ...(asJson ? { responseMimeType: 'application/json' } : {}), thinkingConfig: { thinkingBudget: 0 } },
+      }),
+    })
+    if (!r.ok) throw new Error(`AI service error (${r.status}).`)
+    const d = await r.json()
+    return (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
+  }
+  if (groq) {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST', headers: { Authorization: `Bearer ${groq}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: Deno.env.get('GROQ_MODEL') || 'llama-3.3-70b-versatile', max_tokens: maxTokens, temperature: 0.6, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], ...(asJson ? { response_format: { type: 'json_object' } } : {}) }),
+    })
+    if (!r.ok) throw new Error(`AI service error (${r.status}).`)
+    const d = await r.json()
+    return d.choices?.[0]?.message?.content ?? ''
+  }
+  if (ant) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'x-api-key': ant, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-4-6', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+    })
+    if (!r.ok) throw new Error(`AI service error (${r.status}).`)
+    const d = await r.json()
+    return d.content.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('')
+  }
+  throw new Error('The AI key is not set up yet. Add GEMINI_API_KEY, GROQ_API_KEY or ANTHROPIC_API_KEY to this function’s secrets.')
 }
 
 const clip = (s: unknown, n: number) => String(s ?? '').slice(0, n)
@@ -52,7 +76,7 @@ Deno.serve(async (req) => {
         const { data: s } = await sb.from('avorel_steps').select('title,instruction').eq('session_id', k.id).eq('idx', body.step_index).maybeSingle()
         if (s) stepText = `Current step ${body.step_index + 1}: ${s.title}. ${s.instruction}`
       }
-      const system = `You are AVORÉL, a calm, encouraging kitchen guide speaking to someone who is cooking right now. Answer in 1 to 3 short, plain sentences that sound good read aloud. No markdown, no lists. Be practical and safety-aware. If it could be unsafe (hot oil, gas, firewood, raw meat), say so briefly. ${STOVE_NOTES[k.stove] ?? ''}`
+      const system = `You are AVORÉL, a calm kitchen guide speaking to someone who is cooking right now. Answer in 1 to 3 short, plain sentences that sound good read aloud. No markdown, no lists, no emojis. Be practical and safety-aware. If it could be unsafe (hot oil, gas, firewood, raw meat), say so briefly. ${STOVE_NOTES[k.stove] ?? ''}`
       const ctx = `Meal: ${k.title}. For ${k.servings} people on ${k.stove}. ${stepText}\nIngredients: ${JSON.stringify(k.ingredients).slice(0, 1500)}\nCook asks: ${clip(body.question, 500)}`
       return json({ answer: (await claude(system, ctx, 300)).trim() })
     }
@@ -65,17 +89,18 @@ Deno.serve(async (req) => {
 
     const system = `You are AVORÉL, an expert home-cooking guide with deep knowledge of Nigerian, West African and international cuisine. Create a complete, safe, realistic cooking plan.
 Return ONLY valid JSON (no markdown, no commentary) in this exact shape:
-{"title":string,"intro":string (1-2 warm sentences),"ingredients":[{"name":string,"quantity":string,"note":string|null}],"steps":[{"title":string (2-5 words),"instruction":string (clear, specific, 1-3 sentences: what to do, exact amounts, when to stir, what to look/smell/hear for),"speak":string (same instruction rewritten to sound natural when spoken aloud, short sentences),"heat":string|null (e.g. "Medium flame", "Low heat", "Add two small pieces of wood"),"timer_seconds":integer|null (ONLY when the cook must wait or cook for a set time, e.g. boiling, simmering, frying, resting),"tip":string|null,"warning":string|null}]}
+{"title":string,"intro":string (1-2 plain sentences),"ingredients":[{"name":string,"quantity":string,"note":string|null}],"steps":[{"title":string (2-5 words),"instruction":string (clear, specific, 1-3 sentences: what to do, exact amounts, when to stir, what to look/smell/hear for),"speak":string (same instruction rewritten to sound natural when spoken aloud, short sentences),"heat":string|null (e.g. "Medium flame", "Low heat", "Add two small pieces of wood"),"timer_seconds":integer|null (ONLY when the cook must wait or cook for a set time, e.g. boiling, simmering, frying, resting),"tip":string|null,"warning":string|null}]}
 Rules:
 - Scale all quantities exactly for ${servings} people. Use easy household measures (cups, tablespoons, teaspoons, grams, pieces, tin/derica/cooking spoon where natural to the dish).
 - Tailor every heat instruction to the stove. ${STOVE_NOTES[stove] ?? STOVE_NOTES.other}
 - Order steps exactly as a person would do them, starting with washing hands and prep. One action group per step. Between 8 and 22 steps.
 - Respect the cook's level, spice preference, time limit, allergies/diet, cookware and notes. Never include an ingredient they must avoid; suggest a swap instead.
 - Include food safety (cook chicken/meat through, wash produce, hot oil care) only where relevant, as "warning".
+- Plain, direct language. No emojis, no exclamation marks, no filler or cheerleading.
 - Be honest: if the dish is unclear, pick the most common version and say so in the intro.`
     const prompt = `Dish: ${dish}\nStove: ${stove}\nPeople: ${servings}\nCooking level: ${clip(body.skill, 40) || 'not given'}\nSpice: ${clip(body.spice, 40) || 'not given'}\nTime available: ${clip(body.time_pref, 60) || 'not given'}\nAllergies/avoid: ${clip(body.diet, 200) || 'none given'}\nCookware: ${clip(body.cookware, 200) || 'not given'}\nExtra notes from the cook: ${clip(body.notes, 1500) || 'none'}`
 
-    let txt = await claude(system, prompt, 6000)
+    let txt = await claude(system, prompt, 6000, true)
     txt = txt.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim()
     let plan: any
     try { plan = JSON.parse(txt) } catch { return json({ error: 'AVORÉL could not format that plan. Please try again.' }, 502) }
