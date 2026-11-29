@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { getKitchen, getStep, saveProgress, askAvorel } from '../lib/api'
 import { speak, stopSpeaking, useListener, voiceSupported, dictate } from '../lib/voice'
-import { Logo, Page, Flame, Steam, stoveLabel } from '../components/Bits.jsx'
+import { Logo, Page, Flame, Steam, stoveLabel, Icon } from '../components/Bits.jsx'
 
 const MIN_READ = 8 // seconds the Done button stays locked on a plain step (so steps aren't skipped by accident)
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -85,7 +85,7 @@ export default function Cook() {
   async function finish(row = k) {
     stopSpeaking(); setPhase('finished')
     await saveProgress(id, { status: 'finished', current_step: row?.total_steps ?? idx }).catch(() => {})
-    if (voiceOn) speak('That’s it. Your meal is ready. Enjoy!')
+    if (voiceOn) speak('Your meal is ready.')
   }
   async function restart() {
     await saveProgress(id, { status: 'planned', current_step: 0 }); setK((x) => ({ ...x, status: 'planned', current_step: 0 })); setPhase('prep')
@@ -120,7 +120,7 @@ export default function Cook() {
   }
   const pauseTimer = () => setTimer((s) => ({ ...s, running: false }))
 
-  function onDone() { if (!canDone || ack) return; setAck(true); say('Nice. Press Continue when you’re ready for the next step.') }
+  function onDone() { if (!canDone || ack) return; setAck(true); say('Press Continue for the next step.') }
   async function onContinue() {
     if (!ack) return
     stopSpeaking()
@@ -170,8 +170,8 @@ export default function Cook() {
       <header className="topbar">
         <Logo height={28} to="/kitchen" />
         <div className="row">
-          <button className={`pill ${voiceOn ? 'on' : ''}`} onClick={toggleVoice} title="Read steps aloud">{voiceOn ? '🔊 Voice on' : '🔇 Voice off'}</button>
-          {mic.supported && <button className={`pill ${mic.listening ? 'on live' : ''}`} onClick={() => (mic.listening ? mic.stop() : mic.start())}>{mic.listening ? '🎙️ Listening' : '🎙️ Talk to AVORÉL'}</button>}
+          <button className={`pill ${voiceOn ? 'on' : ''}`} onClick={toggleVoice} title="Read steps aloud"><Icon name={voiceOn ? 'speaker' : 'mute'} size={16} /> {voiceOn ? 'Voice on' : 'Voice off'}</button>
+          {mic.supported && <button className={`pill ${mic.listening ? 'on live' : ''}`} onClick={() => (mic.listening ? mic.stop() : mic.start())}><Icon name="mic" size={16} /> {mic.listening ? 'Listening' : 'Talk to AVORÉL'}</button>}
         </div>
       </header>
       <div className="topprogress"><motion.span animate={{ width: `${pct}%` }} /></div>
@@ -183,17 +183,17 @@ export default function Cook() {
               <p className="eyebrow">{stoveLabel(k.stove)} · {k.servings} {k.servings === 1 ? 'person' : 'people'}</p>
               <h1>{k.title}</h1>
               {k.intro && <p className="lead">{k.intro}</p>}
-              <h3>Gather your ingredients</h3>
+              <h3>Ingredients</h3>
               <ul className="ingredients">
                 {(k.ingredients || []).map((g, i) => (
                   <li key={i} className={have[i] ? 'got' : ''} onClick={() => setHave((h) => ({ ...h, [i]: !h[i] }))}>
-                    <span className="check">{have[i] ? '✓' : ''}</span>
+                    <span className="check">{have[i] ? <Icon name="check" size={14} stroke={3} /> : null}</span>
                     <span><b>{g.quantity}</b> {g.name}{g.note ? <em> — {g.note}</em> : null}</span>
                   </li>
                 ))}
               </ul>
-              <p className="muted">{total} steps ahead. Missing something? Tap the mic or type below and ask AVORÉL for a swap.</p>
-              <button className="btn primary lg full" onClick={startCooking}><Flame size={18} /> I’m ready, start cooking</button>
+              <p className="muted">{total} steps ahead. Missing something? Ask below and AVORÉL will suggest a swap.</p>
+              <button className="btn primary lg full" onClick={startCooking}><Flame size={18} /> Start cooking</button>
             </motion.section>
           )}
 
@@ -203,9 +203,9 @@ export default function Cook() {
               <h1>{step.title}</h1>
               <p className="instruction">{step.instruction}</p>
               <div className="tags">
-                {step.heat && <span className="tag">🔥 {step.heat}</span>}
-                {step.tip && <span className="tag tip">💡 {step.tip}</span>}
-                {step.warning && <span className="tag warn">⚠️ {step.warning}</span>}
+                {step.heat && <span className="tag"><Icon name="flame" size={16} /> {step.heat}</span>}
+                {step.tip && <span className="tag tip"><Icon name="bulb" size={16} /> {step.tip}</span>}
+                {step.warning && <span className="tag warn"><Icon name="warn" size={16} /> {step.warning}</span>}
               </div>
 
               {needsTimer && (
@@ -219,13 +219,13 @@ export default function Cook() {
               )}
 
               <div className="actions">
-                <button className="btn ghost" onClick={() => say(step.speak || step.instruction)}>🔁 Repeat</button>
+                <button className="btn ghost" onClick={() => say(step.speak || step.instruction)}><Icon name="repeat" size={16} /> Repeat</button>
                 {!ack ? (
                   <button className="btn primary lg grow" disabled={!canDone || stepLoading} onClick={onDone}>
                     {canDone ? 'DONE' : needsTimer && gate <= 0 ? 'Waiting for the timer…' : `DONE in ${gate}s`}
                   </button>
                 ) : (
-                  <motion.button className="btn go lg grow" initial={{ scale: 0.92 }} animate={{ scale: 1 }} onClick={onContinue}>{idx + 1 >= total ? 'FINISH' : 'CONTINUE →'}</motion.button>
+                  <motion.button className="btn go lg grow" initial={{ scale: 0.92 }} animate={{ scale: 1 }} onClick={onContinue}>{idx + 1 >= total ? 'FINISH' : 'CONTINUE'}</motion.button>
                 )}
               </div>
             </motion.section>
@@ -233,9 +233,9 @@ export default function Cook() {
 
           {phase === 'finished' && (
             <motion.section key="fin" className="card big center" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>
-              <div className="party">{['🎉', '🍽️', '✨', '👏', '🥳'].map((e, i) => <motion.span key={i} animate={{ y: [0, -14, 0] }} transition={{ repeat: Infinity, duration: 1.6, delay: i * 0.2 }}>{e}</motion.span>)}</div>
-              <h1>Your {k.title} is ready!</h1>
-              <p className="lead">Enjoy every bite. Serve it hot and share the praise.</p>
+              <motion.div className="seal" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 160 }}><Icon name="check" size={44} stroke={2} /></motion.div>
+              <h1>{k.title} is ready.</h1>
+              <p className="lead">Serve it while it is hot.</p>
               <div className="row center"><button className="btn ghost" onClick={restart}>Cook it again</button><Link className="btn primary" to="/kitchen/new">Cook something new</Link></div>
             </motion.section>
           )}
@@ -243,8 +243,8 @@ export default function Cook() {
 
         <div className="askbar">
           <div className="inputrow">
-            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} placeholder="Ask AVORÉL: “Is the oil hot enough?”" />
-            {voiceSupported.listen && <button className={`mic ${micOn ? 'on' : ''}`} onClick={() => { if (micOn) dict.current?.stop(); else dict.current = dictate((t) => ask(t), setMicOn) }} aria-label="Ask by voice">🎙️</button>}
+            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} placeholder="Ask a question, e.g. is the oil hot enough?" />
+            {voiceSupported.listen && <button className={`mic ${micOn ? 'on' : ''}`} onClick={() => { if (micOn) dict.current?.stop(); else dict.current = dictate((t) => ask(t), setMicOn) }} aria-label="Ask by voice"><Icon name="mic" /></button>}
             <button className="btn primary sm" onClick={() => ask()} disabled={asking || !q.trim()}>{asking ? '…' : 'Ask'}</button>
           </div>
           <AnimatePresence>{answer && <motion.p className="answer" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{answer}</motion.p>}</AnimatePresence>

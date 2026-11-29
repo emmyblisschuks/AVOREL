@@ -32,7 +32,7 @@ export default function Dashboard() {
         <h3>Your recent kitchens</h3>
         {err && <p className="note err">{err}</p>}
         {items === null && !err && <div className="spinner" />}
-        {items?.length === 0 && <p className="muted">Nothing yet. Your first meal is one tap away.</p>}
+        {items?.length === 0 && <p className="muted">No meals yet. Start one with Enter Kitchen.</p>}
         <div className="grid">
           {items?.map((k, i) => (
             <motion.div key={k.id} className="card kcard" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} whileHover={{ y: -4 }}>

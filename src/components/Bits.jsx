@@ -1,6 +1,30 @@
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 
+
+const PATHS = {
+  flame: <path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1 1 1.5 2 1.5C11 8 11 5 12 3z" />,
+  plate: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /></>,
+  electric: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><circle cx="15" cy="10" r="2" /><path d="M7 16h10" /></>,
+  bolt: <path d="M13 2 5 14h6l-1 8 8-12h-6z" />,
+  wood: <><rect x="3" y="14" width="18" height="5" rx="2.5" /><path d="m7 14 2-8m8 8-2-8" /></>,
+  coal: <path d="m4 17 3-8 5 2 5-3 3 9z" />,
+  kerosene: <><rect x="7" y="9" width="10" height="11" rx="2" /><path d="M10 9V5h4v4M12 12v4" /></>,
+  pot: <><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" /><path d="M2 12h2m16 0h2M8 6c0-1 1-1 1-2m4 2c0-1 1-1 1-2" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0m-7 7v3" /></>,
+  speaker: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16 9a4 4 0 0 1 0 6" /></>,
+  mute: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="m17 9 4 6m0-6-4 6" /></>,
+  repeat: <path d="M4 12a8 8 0 0 1 14-5l2 2m0-5v5h-5m5 3a8 8 0 0 1-14 5l-2-2m0 5v-5h5" />,
+  bulb: <path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z" />,
+  warn: <><path d="m12 3 10 18H2z" /><path d="M12 10v5m0 3v.5" /></>,
+  check: <path d="m5 12 5 5 9-10" />,
+  arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+}
+export const Icon = ({ name, size = 20, stroke = 1.6 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="icon">{PATHS[name]}</svg>
+)
+
 export const Logo = ({ light = true, height = 34, to = '/' }) => (
   <Link to={to} aria-label="AVORÉL home" className="logo-link">
     <img src={light ? '/avorel-logo-light.png' : '/avorel-logo.png'} alt="AVORÉL" style={{ height }} />
@@ -37,13 +61,13 @@ export const Pot = ({ cooking = true }) => (
 )
 
 export const STOVES = [
-  { id: 'gas', label: 'Gas cooker', icon: '🔥', hint: 'Adjustable flame' },
-  { id: 'hotplate', label: 'Electric hot plate', icon: '♨️', hint: 'Coil / solid plate' },
-  { id: 'electric', label: 'Electric cooker', icon: '🍳', hint: 'Oven + rings' },
-  { id: 'induction', label: 'Induction', icon: '⚡', hint: 'Power levels' },
-  { id: 'firewood', label: '3-stone / firewood', icon: '🪵', hint: 'Open fire' },
-  { id: 'charcoal', label: 'Charcoal', icon: '🧱', hint: 'Coal pot' },
-  { id: 'kerosene', label: 'Kerosene stove', icon: '🛢️', hint: 'Wick stove' },
-  { id: 'other', label: 'Other', icon: '🍲', hint: 'Tell AVORÉL below' },
+  { id: 'gas', label: 'Gas cooker', icon: 'flame', hint: 'Adjustable flame' },
+  { id: 'hotplate', label: 'Electric hot plate', icon: 'plate', hint: 'Coil / solid plate' },
+  { id: 'electric', label: 'Electric cooker', icon: 'electric', hint: 'Oven + rings' },
+  { id: 'induction', label: 'Induction', icon: 'bolt', hint: 'Power levels' },
+  { id: 'firewood', label: '3-stone / firewood', icon: 'wood', hint: 'Open fire' },
+  { id: 'charcoal', label: 'Charcoal', icon: 'coal', hint: 'Coal pot' },
+  { id: 'kerosene', label: 'Kerosene stove', icon: 'kerosene', hint: 'Wick stove' },
+  { id: 'other', label: 'Other', icon: 'pot', hint: 'Tell AVORÉL below' },
 ]
 export const stoveLabel = (id) => STOVES.find((s) => s.id === id)?.label ?? id

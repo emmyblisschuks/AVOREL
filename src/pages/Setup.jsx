@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { generateKitchen } from '../lib/api'
 import { dictate, voiceSupported } from '../lib/voice'
-import { Logo, Page, Pot, STOVES } from '../components/Bits.jsx'
+import { Logo, Page, Pot, STOVES, Icon } from '../components/Bits.jsx'
 
 const SERVINGS = [1, 2, 3, 5, 9]
 const SKILL = ['Beginner', 'Comfortable', 'Confident']
@@ -14,7 +14,7 @@ function Mic({ onText }) {
   const [on, setOn] = useState(false)
   const r = useRef(null)
   if (!voiceSupported.listen) return null
-  return <button type="button" className={`mic ${on ? 'on' : ''}`} aria-label="Speak" onClick={() => { if (on) r.current?.stop(); else r.current = dictate(onText, setOn) }}>🎙️</button>
+  return <button type="button" className={`mic ${on ? 'on' : ''}`} aria-label="Speak" onClick={() => { if (on) r.current?.stop(); else r.current = dictate(onText, setOn) }}><Icon name="mic" /></button>
 }
 
 const Chips = ({ options, value, onChange }) => (
@@ -73,7 +73,7 @@ export default function Setup() {
           <h3><span>2</span> What are you cooking on?</h3>
           <div className="stoves">{STOVES.map((s) => (
             <motion.button type="button" whileTap={{ scale: 0.96 }} whileHover={{ y: -3 }} key={s.id} className={`stove ${stove === s.id ? 'on' : ''}`} onClick={() => setStove(s.id)}>
-              <b>{s.icon}</b><strong>{s.label}</strong><small>{s.hint}</small>
+              <b><Icon name={s.icon} size={26} /></b><strong>{s.label}</strong><small>{s.hint}</small>
             </motion.button>
           ))}</div>
         </motion.section>
@@ -100,7 +100,7 @@ export default function Setup() {
         </motion.section>
 
         {err && <p className="note err">{err}</p>}
-        <div className="sticky-next"><button className="btn primary lg full" disabled={!ready || busy} onClick={next}>Next →</button></div>
+        <div className="sticky-next"><button className="btn primary lg full" disabled={!ready || busy} onClick={next}>Next</button></div>
       </div>
     </Page>
   )

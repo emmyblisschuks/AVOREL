@@ -33,7 +33,7 @@ export default function Auth() {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: pw, options: { data: { display_name: name.trim() }, emailRedirectTo: window.location.origin + '/kitchen' } })
         if (error) throw error
         if (data.session) nav('/kitchen')
-        else setMsg({ t: 'ok', m: 'Account created! Check your email to confirm it, then log in.' })
+        else setMsg({ t: 'ok', m: 'Account created. Confirm your email, then log in.' })
       }
     } catch (err) {
       setMsg({ t: 'err', m: err.message || 'Something went wrong. Try again.' })
@@ -48,7 +48,7 @@ export default function Auth() {
 
   return (
     <Page className="auth">
-      <div className="auth-side"><Logo height={38} /><h2>Your kitchen is waiting.</h2><Pot /></div>
+      <div className="auth-side"><Logo height={38} /><h2>Pick up where you left off.</h2><Pot /></div>
       <form className="card auth-card" onSubmit={submit}>
         <div className="tabs">
           <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setMsg(null) }}>Log in</button>
