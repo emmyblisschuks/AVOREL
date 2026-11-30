@@ -90,12 +90,12 @@ export default function Landing() {
 
       <section className="lp-hero">
         <div className="lp-hero-copy">
-          <p className="lp-kicker">Cooking guide with voice</p>
+          <p className="lp-kicker">AVORÉL</p>
           <motion.h1 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
-            Dinner,<br /><i>one step</i><br />at a time.
+            Cooking guide<br />with <i>voice</i>
           </motion.h1>
           <p className="lp-sub">Tell AVORÉL what you are making, what you are cooking on and how many are eating. It reads you each step, waits while you do it, and moves on when you say so.</p>
-          <div className="row"><Link to={cta} className="btn primary lg">Enter Kitchen <Icon name="arrow" size={18} /></Link><a href="#how" className="btn ghost lg">See how it works</a></div>
+          <div className="row"><a href="#how" className="btn ghost lg">See how it works</a></div>
         </div>
         <motion.div className="lp-hero-ticket" initial={{ opacity: 0, y: 40, rotate: 2 }} animate={{ opacity: 1, y: 0, rotate: -1.5 }} transition={{ delay: 0.3, duration: 0.9 }}><Ticket /></motion.div>
       </section>
