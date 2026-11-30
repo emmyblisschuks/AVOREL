@@ -15,7 +15,7 @@ const STOVE_NOTES: Record<string, string> = {
   induction: 'Induction: use power levels 1-9, needs induction-safe pots, heats very fast.',
   firewood: 'Three-stone / firewood fire: control heat by adding or pulling out wood, moving embers, and covering. Never use knob settings. Warn about smoke and sparks.',
   charcoal: 'Charcoal pot: control heat with fanning, spreading or banking coals and partly covering. Mention good ventilation.',
-  kerosene: 'Kerosene stove: control heat with the wick height. Warn about fumes and never refuelling a hot stove.',
+  kerosene: 'Kerosene stove: control heat with the wick height. Warn about fumes and never refuel a hot stove.',
   other: 'Unknown stove: use general heat words (low, medium, high) and tell the cook how to judge heat by sight and sound.',
 }
 
@@ -40,16 +40,21 @@ async function fetchWithTimeout(url: string, opts: RequestInit, timeoutMs: numbe
 async function withRetry(attempt: () => Promise<Response>, tries = 2): Promise<Response> {
   let lastErr: unknown
   for (let i = 0; i < tries; i++) {
+    let r: Response
     try {
-      const r = await attempt()
-      if (r.ok) return r
-      const transient = r.status === 429 || r.status === 500 || r.status === 502 || r.status === 503 || r.status === 504
-      if (!transient || i === tries - 1) throw new Error(`AI service error (${r.status}).`)
-      lastErr = r.status
+      r = await attempt()
     } catch (e) {
+      // network error or timeout: retry unless this was the last try
       if (i === tries - 1) throw e
       lastErr = (e as Error).message
+      await new Promise((res) => setTimeout(res, 500 * Math.pow(2, i)))
+      continue
     }
+    if (r.ok) return r
+    const transient = r.status === 429 || r.status === 500 || r.status === 502 || r.status === 503 || r.status === 504
+    // Non-transient (400/401/404...) or out of tries: return as-is so the caller can read the upstream message
+    if (!transient || i === tries - 1) return r
+    lastErr = r.status
     await new Promise((res) => setTimeout(res, 500 * Math.pow(2, i))) // 500ms, 1000ms
   }
   throw new Error(`AI service error (${lastErr}).`)
@@ -60,15 +65,30 @@ async function claude(system: string, user: string, maxTokens = 4000, asJson = f
   const gem = Deno.env.get('GEMINI_API_KEY'), groq = Deno.env.get('GROQ_API_KEY'), ant = Deno.env.get('ANTHROPIC_API_KEY')
   if (gem) {
     const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash'
-    const r = await withRetry(() => fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
+    const call = (cfg: Record<string, unknown>) => withRetry(() => fetchWithTimeout(url, {
       method: 'POST', headers: { 'x-goog-api-key': gem, 'content-type': 'application/json' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { maxOutputTokens: Math.max(maxTokens, 2000), temperature: 0.6, ...(asJson ? { responseMimeType: 'application/json' } : {}), thinkingConfig: { thinkingBudget: 0 } },
+        generationConfig: { maxOutputTokens: Math.max(maxTokens, 2000), temperature: 0.6, ...cfg },
       }),
     }, 45000))
+    const jsonCfg = asJson ? { responseMimeType: 'application/json' } : {}
+    // 400 INVALID_ARGUMENT usually means the model rejects an option (thinkingConfig / responseMimeType).
+    // Try the full config first, then progressively simpler ones.
+    let r = await call({ ...jsonCfg, thinkingConfig: { thinkingBudget: 0 } })
+    if (r.status === 400) r = await call({ ...jsonCfg })
+    if (r.status === 400 && asJson) r = await call({})
+    if (!r.ok) {
+      let detail = ''
+      try { detail = (await r.json())?.error?.message ?? '' } catch { /* ignore */ }
+      console.error('Gemini error', r.status, detail)
+      throw new Error(`AI service error (${r.status})${detail ? ': ' + detail : ''}`)
+    }
     const d = await r.json()
-    return (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
+    const out = (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
+    if (!out.trim()) throw new Error(`AI service returned nothing (${d.candidates?.[0]?.finishReason || d.promptFeedback?.blockReason || 'empty'}). Please try again.`)
+    return out
   }
   if (groq) {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
