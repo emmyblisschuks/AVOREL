@@ -238,8 +238,9 @@ input:focus,textarea:focus{border-color:var(--saffron);box-shadow:0 0 0 4px rgba
 .kcard.sel{border-color:var(--saffron);box-shadow:0 0 0 2px rgba(242,181,49,.25)}
 .kcard .pick{flex-direction:row;align-items:center;gap:.6rem;margin:0;font-size:.8rem;color:rgba(251,247,230,.6);cursor:pointer}
 .kcard .pick input{width:20px;height:20px;padding:0;accent-color:var(--saffron);flex:none}
-.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
-.acts .btn{padding-inline:.4rem;gap:.35rem}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;width:100%}
+.acts .btn{min-width:0;width:100%;padding:.55rem .25rem;gap:.3rem;font-size:.85rem;white-space:nowrap}
+.kcard>.btn{width:100%}
 .btn.danger:hover{background:rgba(232,96,44,.25);border-color:var(--ember)}
 .iconbtn{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(251,247,230,.08)}
 .modal-bg{position:fixed;inset:0;z-index:50;background:rgba(5,15,8,.78);display:grid;place-items:center;padding:1rem;overflow-y:auto;padding-bottom:calc(1rem + var(--safe-b))}
@@ -298,12 +299,12 @@ input,textarea{font-size:max(16px,1rem)}            /* stops iOS zooming on focu
 .overlay{overflow-y:auto}
 @media(pointer:coarse){.btn.sm,.chip,.pill,.link{min-height:44px}.mic,.iconbtn{min-width:44px;min-height:44px}}
 @media(max-width:560px){
-  .acts{grid-template-columns:1fr 1fr}.acts .btn:last-child{grid-column:1/-1}
   .linkbox{flex-direction:column}.linkbox .btn{width:100%}
   .book-bar{flex-direction:column;align-items:stretch}.book-bar .btn,.book-bar .row{width:100%}.book-bar .row .btn{flex:1}
   .toc a{flex-wrap:wrap}.toc .d{width:100%;padding-left:2.2rem}
   .r-steps li{padding-left:2.6rem}
 }
+@media(max-width:340px){.acts{grid-template-columns:1fr 1fr}.acts .btn:last-child{grid-column:1/-1}}
 @media(max-width:420px){
   .topbar{flex-wrap:wrap;padding:.8rem 1rem}
   .btn.lg{padding:1rem 1.2rem}
