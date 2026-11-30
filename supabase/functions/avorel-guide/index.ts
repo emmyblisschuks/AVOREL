@@ -19,19 +19,33 @@ const STOVE_NOTES: Record<string, string> = {
   other: 'Unknown stove: use general heat words (low, medium, high) and tell the cook how to judge heat by sight and sound.',
 }
 
+// Retries a fetch-producing call on transient upstream errors (429 rate-limited, 500/502/503/504 overloaded),
+// with short exponential backoff. Does NOT retry on 4xx errors that mean the request itself is wrong (400, 401, 404).
+async function withRetry(label: string, attempt: () => Promise<Response>, tries = 3): Promise<Response> {
+  let lastErr: unknown
+  for (let i = 0; i < tries; i++) {
+    const r = await attempt()
+    if (r.ok) return r
+    const transient = r.status === 429 || r.status === 500 || r.status === 502 || r.status === 503 || r.status === 504
+    if (!transient || i === tries - 1) throw new Error(`AI service error (${r.status}).`)
+    lastErr = r.status
+    await new Promise((res) => setTimeout(res, 400 * Math.pow(2, i))) // 400ms, 800ms
+  }
+  throw new Error(`AI service error (${lastErr}).`)
+}
+
 // Picks the provider from whichever key is set: GEMINI_API_KEY, GROQ_API_KEY or ANTHROPIC_API_KEY.
 async function claude(system: string, user: string, maxTokens = 4000, asJson = false) {
   const gem = Deno.env.get('GEMINI_API_KEY'), groq = Deno.env.get('GROQ_API_KEY'), ant = Deno.env.get('ANTHROPIC_API_KEY')
   if (gem) {
     const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash'
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const r = await withRetry('gemini', () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'x-goog-api-key': gem, 'content-type': 'application/json' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
         generationConfig: { maxOutputTokens: Math.max(maxTokens, 2000), temperature: 0.6, ...(asJson ? { responseMimeType: 'application/json' } : {}), thinkingConfig: { thinkingBudget: 0 } },
       }),
-    })
-    if (!r.ok) throw new Error(`AI service error (${r.status}).`)
+    }))
     const d = await r.json()
     return (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
   }
