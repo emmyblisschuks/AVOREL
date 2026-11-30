@@ -19,17 +19,38 @@ const STOVE_NOTES: Record<string, string> = {
   other: 'Unknown stove: use general heat words (low, medium, high) and tell the cook how to judge heat by sight and sound.',
 }
 
-// Retries a fetch-producing call on transient upstream errors (429 rate-limited, 500/502/503/504 overloaded),
-// with short exponential backoff. Does NOT retry on 4xx errors that mean the request itself is wrong (400, 401, 404).
-async function withRetry(label: string, attempt: () => Promise<Response>, tries = 3): Promise<Response> {
+// Fetch with a hard timeout, so one slow/overloaded upstream call can't hang forever
+// and eat the whole function's wall-clock budget (Supabase kills the function at ~150s).
+async function fetchWithTimeout(url: string, opts: RequestInit, timeoutMs: number): Promise<Response> {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal })
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new Error('AI service error (timeout).')
+    throw e
+  } finally {
+    clearTimeout(t)
+  }
+}
+
+// Retries a fetch-producing call on transient upstream errors (429 rate-limited, 500/502/503/504 overloaded)
+// or a timeout, with short exponential backoff. Does NOT retry on 4xx errors that mean the request itself is
+// wrong (400, 401, 404). Caps total time so the function can't be killed for running too long.
+async function withRetry(attempt: () => Promise<Response>, tries = 2): Promise<Response> {
   let lastErr: unknown
   for (let i = 0; i < tries; i++) {
-    const r = await attempt()
-    if (r.ok) return r
-    const transient = r.status === 429 || r.status === 500 || r.status === 502 || r.status === 503 || r.status === 504
-    if (!transient || i === tries - 1) throw new Error(`AI service error (${r.status}).`)
-    lastErr = r.status
-    await new Promise((res) => setTimeout(res, 400 * Math.pow(2, i))) // 400ms, 800ms
+    try {
+      const r = await attempt()
+      if (r.ok) return r
+      const transient = r.status === 429 || r.status === 500 || r.status === 502 || r.status === 503 || r.status === 504
+      if (!transient || i === tries - 1) throw new Error(`AI service error (${r.status}).`)
+      lastErr = r.status
+    } catch (e) {
+      if (i === tries - 1) throw e
+      lastErr = (e as Error).message
+    }
+    await new Promise((res) => setTimeout(res, 500 * Math.pow(2, i))) // 500ms, 1000ms
   }
   throw new Error(`AI service error (${lastErr}).`)
 }
@@ -39,13 +60,13 @@ async function claude(system: string, user: string, maxTokens = 4000, asJson = f
   const gem = Deno.env.get('GEMINI_API_KEY'), groq = Deno.env.get('GROQ_API_KEY'), ant = Deno.env.get('ANTHROPIC_API_KEY')
   if (gem) {
     const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash'
-    const r = await withRetry('gemini', () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const r = await withRetry(() => fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'x-goog-api-key': gem, 'content-type': 'application/json' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
         generationConfig: { maxOutputTokens: Math.max(maxTokens, 2000), temperature: 0.6, ...(asJson ? { responseMimeType: 'application/json' } : {}), thinkingConfig: { thinkingBudget: 0 } },
       }),
-    }))
+    }, 45000))
     const d = await r.json()
     return (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
   }
