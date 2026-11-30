@@ -73,7 +73,10 @@ export default function Dashboard() {
     <Page className="dash">
       <header className="topbar">
         <Logo height={30} />
-        <button className="btn ghost sm" onClick={async () => { await supabase.auth.signOut(); nav('/') }}>Log out</button>
+        <div className="row">
+          <Link to="/account" className="acct-btn" aria-label="Profile and settings"><span className="avatar sm">{(name || '?').charAt(0).toUpperCase()}</span><span className="acct-label">Profile</span></Link>
+          <button className="btn ghost sm" onClick={async () => { await supabase.auth.signOut(); nav('/') }}>Log out</button>
+        </div>
       </header>
       <section className="dash-hero">
         <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>Hello, {name}.<br /><em>What are we cooking?</em></motion.h1>
