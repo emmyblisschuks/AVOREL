@@ -46,3 +46,5 @@ export async function deleteKitchen(id) {
   const { error } = await supabase.from('avorel_sessions').delete().eq('id', id)
   if (error) throw error
 }
+
+export const transcribeAudio = (audio, mime) => callGuide({ mode: 'transcribe', audio, mime })

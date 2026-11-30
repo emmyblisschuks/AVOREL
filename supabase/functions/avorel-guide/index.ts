@@ -111,6 +111,30 @@ async function claude(system: string, user: string, maxTokens = 4000, asJson = f
   throw new Error('The AI key is not set up yet. Add GEMINI_API_KEY, GROQ_API_KEY or ANTHROPIC_API_KEY to this function’s secrets.')
 }
 
+// Speech-to-text for browsers whose built-in recognition is blocked (Brave, Firefox). Gemini only.
+async function transcribe(audio: string, mime: string) {
+  const gem = Deno.env.get('GEMINI_API_KEY')
+  if (!gem) throw new Error('Voice input needs GEMINI_API_KEY set on this function.')
+  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash'
+  const r = await withRetry(() => fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST', headers: { 'x-goog-api-key': gem, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [
+        { inlineData: { mimeType: mime, data: audio } },
+        { text: 'Transcribe this speech exactly. The speaker may have a Nigerian accent and may mention foods like maggi, plantain, crayfish, egusi, garri. Return only the transcript text. If there is no speech, return an empty string.' },
+      ] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 500 },
+    }),
+  }, 30000))
+  if (!r.ok) {
+    let detail = ''
+    try { detail = (await r.json())?.error?.message ?? '' } catch { /* ignore */ }
+    throw new Error(`Transcription failed (${r.status})${detail ? ': ' + detail : ''}`)
+  }
+  const d = await r.json()
+  return (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('').trim()
+}
+
 const clip = (s: unknown, n: number) => String(s ?? '').slice(0, n)
 
 Deno.serve(async (req) => {
@@ -121,6 +145,14 @@ Deno.serve(async (req) => {
     const { data: { user } } = await sb.auth.getUser()
     if (!user) return json({ error: 'Please log in again.' }, 401)
     const body = await req.json()
+
+    // ---------- Transcribe recorded audio ----------
+    if (body.mode === 'transcribe') {
+      const audio = String(body.audio ?? '')
+      if (!audio || audio.length > 6_000_000) return json({ error: 'Recording was empty or too long.' }, 400)
+      const mime = String(body.mime || 'audio/webm').split(';')[0]
+      return json({ text: await transcribe(audio, mime) })
+    }
 
     // ---------- Ask a question mid-cook ----------
     if (body.mode === 'ask') {

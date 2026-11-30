@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import { useAuth } from './lib/auth.jsx'
@@ -14,9 +15,23 @@ function Protected({ children }) {
   return children
 }
 
+function VoiceToast() {
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    let t
+    const h = (e) => { setMsg(e.detail); clearTimeout(t); t = setTimeout(() => setMsg(''), 6000) }
+    window.addEventListener('avorel-voice', h)
+    return () => { window.removeEventListener('avorel-voice', h); clearTimeout(t) }
+  }, [])
+  if (!msg) return null
+  return <div role="alert" onClick={() => setMsg('')} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 9999, maxWidth: '90vw', padding: '12px 18px', borderRadius: 14, background: '#3a2410', border: '1px solid #e8672f', color: '#fbf7e6', fontSize: 14, cursor: 'pointer' }}>{msg}</div>
+}
+
 export default function App() {
   const location = useLocation()
   return (
+    <>
+    <VoiceToast />
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname.split('/')[1] + (location.pathname.startsWith('/cook') ? '' : location.pathname)}>
         <Route path="/" element={<Landing />} />
@@ -27,5 +42,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AnimatePresence>
+    </>
   )
 }
