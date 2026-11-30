@@ -236,7 +236,7 @@ export default function Cook() {
               <motion.div className="seal" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 160 }}><Icon name="check" size={44} stroke={2} /></motion.div>
               <h1>{k.title} is ready.</h1>
               <p className="lead">Serve it while it is hot.</p>
-              <div className="row center"><button className="btn ghost" onClick={restart}>Cook it again</button><Link className="btn primary" to="/kitchen/new">Cook something new</Link></div>
+              <div className="row center finish-actions"><Link className="btn ghost" to="/kitchen">Back to kitchen</Link><button className="btn ghost" onClick={restart}>Cook it again</button><Link className="btn primary" to="/kitchen/new">Cook something new</Link></div>
             </motion.section>
           )}
         </AnimatePresence>

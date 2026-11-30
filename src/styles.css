@@ -324,3 +324,5 @@ input,textarea{font-size:max(16px,1rem)}            /* stops iOS zooming on focu
   .hero,.lp-hero{min-height:auto}.overlay{justify-content:flex-start;padding-top:3rem}
   .stage{padding-bottom:8rem}.cook-fire{display:none}
 }
+.finish-actions{width:100%}
+@media(max-width:560px){.finish-actions{flex-direction:column;align-items:stretch}.finish-actions .btn{width:100%}}
