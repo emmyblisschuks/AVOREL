@@ -3,6 +3,7 @@ import { useNavigate, Navigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth.jsx'
 import { Logo, Page, Pot } from '../components/Bits.jsx'
+import { peekNext } from '../lib/next.js'
 
 export default function Auth() {
   const { user } = useAuth()
@@ -14,7 +15,8 @@ export default function Auth() {
   const [pw2, setPw2] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
-  if (user) return <Navigate to="/kitchen" replace />
+  const next = peekNext()
+  if (user) return <Navigate to={next || '/kitchen'} replace />
 
   async function submit(e) {
     e.preventDefault()
@@ -28,11 +30,11 @@ export default function Auth() {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pw })
         if (error) throw error
-        nav('/kitchen')
+        nav(peekNext() || '/kitchen')
       } else {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: pw, options: { data: { display_name: name.trim() }, emailRedirectTo: window.location.origin + '/kitchen' } })
         if (error) throw error
-        if (data.session) nav('/kitchen')
+        if (data.session) nav(peekNext() || '/kitchen')
         else setMsg({ t: 'ok', m: 'Account created. Confirm your email, then log in.' })
       }
     } catch (err) {
@@ -50,6 +52,7 @@ export default function Auth() {
     <Page className="auth">
       <div className="auth-side"><Logo height={38} /><h2>Pick up where you left off.</h2><Pot /></div>
       <form className="card auth-card" onSubmit={submit}>
+        {next && <p className="note ok">Someone shared a meal with you. Log in or create an account to open it.</p>}
         <div className="tabs">
           <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setMsg(null) }}>Log in</button>
           <button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => { setMode('signup'); setMsg(null) }}>Create account</button>

@@ -7,11 +7,20 @@ import Auth from './pages/Auth.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Setup from './pages/Setup.jsx'
 import Cook from './pages/Cook.jsx'
+import Cookbook from './pages/Cookbook.jsx'
+import SharedMeal from './pages/SharedMeal.jsx'
+import { rememberNext, peekNext, clearNext } from './lib/next.js'
 
 function Protected({ children }) {
   const { user, loading } = useAuth()
+  const loc = useLocation()
+  useEffect(() => { if (user && peekNext() === loc.pathname) clearNext() }, [user, loc.pathname])
   if (loading) return <div className="splash"><div className="spinner" /></div>
-  if (!user) return <Navigate to="/auth" replace />
+  if (!user) {
+    // A shared meal link opened while logged out: remember it, send them to log in / sign up, then bring them back.
+    if (loc.pathname.startsWith('/meal/')) rememberNext(loc.pathname)
+    return <Navigate to="/auth" replace />
+  }
   return children
 }
 
@@ -39,6 +48,8 @@ export default function App() {
         <Route path="/kitchen" element={<Protected><Dashboard /></Protected>} />
         <Route path="/kitchen/new" element={<Protected><Setup /></Protected>} />
         <Route path="/cook/:id" element={<Protected><Cook /></Protected>} />
+        <Route path="/cookbook" element={<Protected><Cookbook /></Protected>} />
+        <Route path="/meal/:token" element={<Protected><SharedMeal /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AnimatePresence>

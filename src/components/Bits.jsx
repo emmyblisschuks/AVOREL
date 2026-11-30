@@ -20,6 +20,12 @@ const PATHS = {
   check: <path d="m5 12 5 5 9-10" />,
   arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" /></>,
+  download: <path d="M12 4v11m-5-4 5 5 5-5M5 20h14" />,
+  trash: <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13" />,
+  book: <path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10" />,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
 }
 export const Icon = ({ name, size = 20, stroke = 1.6 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="icon">{PATHS[name]}</svg>
